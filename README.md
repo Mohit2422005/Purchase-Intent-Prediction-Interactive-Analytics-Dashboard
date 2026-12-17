@@ -97,7 +97,9 @@ python run_pipeline.py
 python src/04_build_dashboard.py
 ```
 
-Open `dashboard/dashboard_standalone.html` directly in your browser, or serve `dashboard/` locally:
+Open `dashboard/dashboard_standalone.html` directly in your browser, or serve `dashboard/` locally
+
+
 site is live at https://mohit2422005.github.io/Purchase-Intent-Prediction-Interactive-Analytics-Dashboard/
 
 ```bash

@@ -1,0 +1,1069 @@
+<title>Purchase intent dashboard</title>
+<meta name="claude:search" content="Interactive analytics dashboard for an online shop that shows who buys, when, and how a model scores each website session by purchase probability. Three tabs (overview, drivers, targeting and model) with filter chips for month, visitor type and region, a probability threshold slider and a table of top-scored sessions. Reads like a business intelligence report in the style of Power BI or Tableau.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout concept: one calm report page. Light canvas, white cards, one blue accent for the thing to notice,
+   grey for everything else. Three tabs, one shared filter row, charts drawn as SVG at the card's real width. */
+:root{
+  --bg:#F3F5F9; --surface:#FFFFFF; --line:#E2E7EF; --grid:#E8ECF2;
+  --ink:#0F172A; --ink2:#334155; --mute:#5B687C;
+  --accent:#2563EB; --accent-soft:#E8F0FE; --on-accent:#FFFFFF;
+  --ctx:#8C97A9; --c2:#D97706;
+  --good:#15803D; --good-bg:#E6F4EA; --bad:#B42318; --bad-bg:#FDECEA;
+  --warn-bg:#FFF6E0; --warn-line:#EBCB8B; --warn-ink:#6B4300;
+  --font:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0B1220; --surface:#111A2B; --line:#223048; --grid:#1B2740;
+    --ink:#E6EBF4; --ink2:#B8C2D4; --mute:#9AA6BA;
+    --accent:#5B9BFF; --accent-soft:#14274A; --on-accent:#0B1220;
+    --ctx:#56647C; --c2:#F59E0B;
+    --good:#4ADE80; --good-bg:#12301F; --bad:#F87171; --bad-bg:#3A1717;
+    --warn-bg:#2E2410; --warn-line:#6B5421; --warn-ink:#F3D9A0;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0B1220; --surface:#111A2B; --line:#223048; --grid:#1B2740;
+  --ink:#E6EBF4; --ink2:#B8C2D4; --mute:#9AA6BA;
+  --accent:#5B9BFF; --accent-soft:#14274A; --on-accent:#0B1220;
+  --ctx:#56647C; --c2:#F59E0B;
+  --good:#4ADE80; --good-bg:#12301F; --bad:#F87171; --bad-bg:#3A1717;
+  --warn-bg:#2E2410; --warn-line:#6B5421; --warn-ink:#F3D9A0;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1280px;margin:0 auto;padding-block:20px 32px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2,h3,p{margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 24px;margin-bottom:14px}
+.top h1{font-size:24px;font-weight:600;letter-spacing:-.01em}
+.lede{color:var(--mute);margin-top:2px;max-width:70ch}
+.attr{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.attr span{border:1px solid var(--line);background:var(--surface);color:var(--ink2);border-radius:6px;padding:3px 9px;font-size:12px}
+.attr b{color:var(--ink);font-weight:600}
+.top-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.tabs{display:flex;flex-wrap:wrap;gap:8px}
+.tab{border:1px solid var(--line);background:var(--surface);color:var(--ink2);border-radius:999px;padding:7px 16px;font-weight:500;font-size:13.5px}
+.tab:hover{background:var(--accent-soft)}
+.tab[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}
+.btn-export{border:1px solid var(--accent);background:var(--accent-soft);color:var(--accent);border-radius:999px;padding:7px 15px;font-weight:600;font-size:13px;display:inline-flex;align-items:center;gap:6px}
+.btn-export:hover:not(:disabled){background:var(--accent);color:var(--on-accent)}
+.btn-export:disabled{opacity:.6;cursor:wait}
+
+.filters{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:flex-start;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:14px}
+.fg{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.fl{font-size:12px;font-weight:600;color:var(--mute);margin-right:2px;text-transform:uppercase;letter-spacing:.04em}
+.chip{border:1px solid var(--line);background:var(--surface);color:var(--ink2);border-radius:999px;padding:3px 10px;font-size:12.5px;line-height:1.5}
+.chip:hover{border-color:var(--accent)}
+.chip[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
+.fmeta{margin-left:auto;display:flex;align-items:center;gap:12px;color:var(--mute);font-size:12.5px}
+.link{border:0;background:none;color:var(--accent);padding:2px 4px;font-weight:500;text-decoration:underline}
+.link[disabled]{color:var(--mute);text-decoration:none;cursor:default;opacity:.7}
+
+.grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:14px}
+.span-12{grid-column:span 12}.span-8{grid-column:span 8}.span-7{grid-column:span 7}.span-6{grid-column:span 6}.span-5{grid-column:span 5}.span-4{grid-column:span 4}.span-3{grid-column:span 3}
+@media (max-width:900px){.grid>*{grid-column:span 12!important}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px 12px;min-width:0}
+.ch{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:8px 12px;margin-bottom:8px}
+.ct{min-width:0;flex:1 1 220px}
+.ct h3{font-size:15.5px;font-weight:600;letter-spacing:-.005em}
+.sub{color:var(--mute);font-size:12.5px;margin-top:1px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:var(--surface);color:var(--ink2);padding:4px 10px;font-size:12px}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.chart{min-width:0}
+.kpi .kl{color:var(--mute);font-size:13px}
+.kpi .kv{font-size:34px;font-weight:600;letter-spacing:-.015em;line-height:1.15;margin-top:2px}
+.kpi .ks{color:var(--mute);font-size:12.5px;margin-top:2px}
+
+.svg{display:block;max-width:100%;height:auto;overflow:visible}
+.gl{stroke:var(--grid);stroke-width:1}
+.tk{fill:var(--mute);font-size:11px;font-family:var(--font)}
+.lb{fill:var(--ink2);font-size:11.5px;font-family:var(--font);font-variant-numeric:tabular-nums}
+.lb.strong{fill:var(--ink);font-weight:600}
+.b-hi{fill:var(--accent)}.b-ctx{fill:var(--ctx)}.faded{opacity:.5}
+.hit{fill:transparent;cursor:default}
+.hit:hover{fill:color-mix(in srgb,var(--accent) 7%,transparent)}
+.hit:focus-visible{outline:none;stroke:var(--accent);stroke-width:2}
+.ln{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.l1{stroke:var(--accent)}.l2{stroke:var(--c2)}
+.ref{fill:none;stroke:var(--mute);stroke-width:1.5;stroke-dasharray:6 4}
+.dot{stroke:var(--surface);stroke-width:2}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12.5px;color:var(--ink2);margin:0 0 6px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{display:inline-block;width:14px;height:0;border-top:2px solid var(--accent)}
+.sw.l2{border-color:var(--c2)}.sw.ref{border-top:1.5px dashed var(--mute)}
+.sq{display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--ctx)}
+.sq.faded{opacity:.5}
+.scale{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--mute);margin-top:8px}
+.scale i{display:block;width:120px;height:8px;border-radius:4px;background:linear-gradient(90deg,color-mix(in oklab,var(--accent) 8%,var(--surface)),color-mix(in oklab,var(--accent) 92%,var(--surface)))}
+.hm{font-size:11.5px;font-family:var(--font);font-variant-numeric:tabular-nums}
+.hm.on{fill:var(--on-accent)}.hm.off{fill:var(--ink)}.hm.na{fill:var(--mute)}
+
+.tw{overflow-x:auto;max-width:100%}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{font-size:11.5px;font-weight:600;color:var(--mute);text-align:left;text-transform:uppercase;letter-spacing:.04em;padding:6px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:6px 10px;border-bottom:1px solid var(--grid);white-space:nowrap}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+tr:last-child td{border-bottom:0}
+.pill{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:500}
+.pill.good{background:var(--good-bg);color:var(--good)}.pill.bad{background:var(--bad-bg);color:var(--bad)}
+.pill.hi{background:var(--accent-soft);color:var(--accent)}.pill.mid{background:var(--warn-bg);color:var(--warn-ink)}.pill.lo{background:var(--grid);color:var(--mute)}
+.pbar{display:inline-block;vertical-align:middle;width:70px;height:6px;border-radius:3px;background:var(--grid);margin-left:8px;overflow:hidden}
+.pbar i{display:block;height:100%;background:var(--accent)}
+
+.note{background:var(--warn-bg);border:1px solid var(--warn-line);color:var(--warn-ink);border-radius:8px;padding:10px 14px;font-size:13px}
+.note b{font-weight:600}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin:6px 0 12px}
+.tile{border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.tile .tl{font-size:12px;color:var(--mute)}.tile .tv{font-size:22px;font-weight:600;letter-spacing:-.01em}
+.cm{display:grid;grid-template-columns:auto 1fr 1fr;gap:4px;font-size:12.5px;max-width:420px}
+.cm div{padding:7px 10px;border-radius:6px;background:var(--grid);text-align:center}
+.cm .h{background:none;color:var(--mute);font-size:11.5px}
+.cm .ok{background:var(--good-bg);color:var(--good)}.cm .err{background:var(--bad-bg);color:var(--bad)}
+.cm b{display:block;font-size:17px;font-variant-numeric:tabular-nums}
+.mrow{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:8px 24px;align-items:start}
+.mrow .tiles{margin:0}
+@media (max-width:900px){.mrow{grid-template-columns:minmax(0,1fr)}}
+.sl{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;margin:6px 0 10px}
+.sl input[type=range]{flex:1 1 260px;min-width:0;accent-color:var(--accent)}
+.sl output{font-size:22px;font-weight:600;min-width:64px;font-variant-numeric:tabular-nums}
+.empty{padding:28px 8px;text-align:center;color:var(--mute)}
+.foot{margin-top:18px;color:var(--mute);font-size:12.5px;max-width:110ch}
+#tip{position:fixed;z-index:50;pointer-events:none;max-width:260px;background:var(--ink);color:var(--bg);border-radius:6px;padding:7px 10px;font-size:12px;line-height:1.4;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+#tip b{display:block;font-weight:600;margin-bottom:1px}
+.load{padding:60px 8px;text-align:center;color:var(--mute)}
+.dd-list{margin:8px 0 0 18px;display:grid;gap:6px;color:var(--ink2);font-size:13.5px}
+.dd-list b{color:var(--ink)}
+.dd-note{margin-top:10px;padding:10px 12px;border-left:3px solid var(--accent);background:var(--accent-soft);border-radius:6px;font-size:13px;color:var(--ink2)}
+.dd-note.warn{border-left-color:var(--bad);background:var(--bad-bg)}
+.dd-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.dd-search{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:6px 10px;font-size:13px;min-width:220px}
+.pager{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;margin-top:12px;padding-top:10px;border-top:1px solid var(--grid);font-size:12.5px;color:var(--mute)}
+.pager-controls{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+.pg-btn{border:1px solid var(--line);background:var(--surface);color:var(--ink2);border-radius:7px;padding:4px 10px;font-size:12.5px;font-weight:500;min-width:32px;text-align:center}
+.pg-btn:hover:not(:disabled):not([aria-current="page"]){border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.pg-btn[aria-current="page"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}
+.pg-btn:disabled{opacity:.4;cursor:not-allowed}
+.pg-dots{padding:0 4px;color:var(--mute)}
+.pg-select{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:7px;padding:4px 8px;font-size:12.5px}
+.badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:500;background:var(--grid);color:var(--ink2);white-space:nowrap}
+.badge.raw{background:var(--accent-soft);color:var(--accent)}
+.badge.eng{background:var(--good-bg);color:var(--good)}
+.badge.mod{background:var(--bad-bg);color:var(--bad)}
+code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px;background:var(--grid);padding:1px 5px;border-radius:4px}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>Purchase intent</h1>
+      <p class="lede" id="lede">Loading sessions…</p>
+      <div class="attr" aria-label="Project attribution">
+        <span><b>Analysed by:</b> Mohit S S</span>
+        <span><b>Reg. No:</b> 311623243031</span>
+        <span><b>College:</b> Misrimal Navajee Munoth Jain Engineering College</span>
+      </div>
+    </div>
+    <div class="top-actions">
+      <nav class="tabs" role="tablist" aria-label="Dashboard pages" id="tabs"></nav>
+      <button class="btn-export" id="exportPdf" type="button" title="Download full report as PDF">Export</button>
+    </div>
+  </header>
+  <div class="filters" id="filters" aria-label="Filters"></div>
+  <main id="page" aria-live="polite"><div class="load">Loading data…</div></main>
+  <p class="foot" id="foot"></p>
+</div>
+<div id="tip" role="tooltip" hidden></div>
+
+<script></script>
+<script>
+(function () {
+'use strict';
+const $ = (s, r) => (r || document).querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const int = n => Math.round(n).toLocaleString('en-US');
+const pct = (x, d) => (x * 100).toFixed(d === undefined ? 1 : d) + '%';
+
+let rows = [], M = null, ALL = null, CUR = [];
+const S = { page: 'overview', m: new Set(), v: new Set(), r: new Set(), scen: 'without', thr: 0.355 };
+const TV = {};            // chart id -> showing table?
+const REG = {};           // chart id -> function(width) -> {title, sub, chart, table}
+const VIS = ['Returning', 'New', 'Other'];
+const SCEN = { with: 'final_all_features', without: 'final_without_page_value' };
+const SCEN_NAME = { with: 'With page value', without: 'Without page value' };
+const FEAT = { page_value:'Page value', month:'Month', product_page_share:'Share of product pages', exit_rate:'Exit rate',
+  traffic_type:'Traffic type', bounce_rate:'Bounce rate', total_seconds:'Total time on site', seconds_per_page:'Seconds per page',
+  product_seconds:'Time on product pages', visitor_type:'Visitor type', product_pages:'Product pages viewed', total_pages:'Total pages viewed',
+  administrative_seconds:'Time on account pages', administrative_pages:'Account pages viewed', informational_pages:'Info pages viewed',
+  informational_seconds:'Time on info pages', special_day:'Closeness to special day', region:'Region', browser:'Browser',
+  operating_system:'Operating system', is_weekend:'Weekend' };
+
+/* ---------- data ---------- */
+async function load() {
+  let csv, model;
+  if (window.__EMBED__) { csv = window.__EMBED__.csv; model = window.__EMBED__.model; }
+  else {
+    const [a, b] = await Promise.all([fetch('sessions.csv').then(r => r.text()), fetch('model.json').then(r => r.json())]);
+    csv = a; model = b;
+  }
+  M = model;
+  const lines = csv.trim().split('\n');
+  rows = new Array(lines.length - 1);
+  for (let i = 1; i < lines.length; i++) {
+    const c = lines[i].split(',');
+    rows[i - 1] = { id:+c[0], m:+c[1], v:+c[2], r:+c[3], t:+c[4], w:+c[5], y:+c[6], pb:+c[7], sb:+c[8], vb:+c[9], pp:+c[10], p:+c[11], d:+c[12] };
+  }
+  const k = rows.reduce((a, r) => a + r.y, 0);
+  ALL = { n: rows.length, k, rate: k / rows.length };
+}
+const filtered = () => rows.filter(r => (!S.m.size || S.m.has(r.m)) && (!S.v.size || S.v.has(r.v)) && (!S.r.size || S.r.has(r.r)));
+function tally(rs, keyFn) {
+  const o = new Map();
+  for (const r of rs) { const k = keyFn(r); let e = o.get(k); if (!e) { e = { n: 0, k: 0 }; o.set(k, e); } e.n++; e.k += r.y; }
+  return o;
+}
+const rate = e => (e && e.n ? e.k / e.n : 0);
+
+/* ---------- chart helpers (SVG as strings, drawn at the container's real width) ---------- */
+function nice(max) {
+  max = Math.max(max, 0.01);
+  for (const s of [0.05, 0.1, 0.2, 0.25, 0.5, 1]) {
+    const c = Math.ceil(max / s - 1e-9);
+    if (c <= 5 || s === 1) { const t = []; for (let i = 0; i <= c; i++) t.push(+(i * s).toFixed(4)); return { max: c * s, ticks: t }; }
+  }
+}
+const vpath = (x, y, w, h) => { const r = Math.min(4, h, w / 2); return `M${x},${y + h}L${x},${y + r}Q${x},${y} ${x + r},${y}L${x + w - r},${y}Q${x + w},${y} ${x + w},${y + r}L${x + w},${y + h}Z`; };
+const hpath = (x, y, l, h) => { const r = Math.min(4, l, h / 2); return `M${x},${y}L${x + l - r},${y}Q${x + l},${y} ${x + l},${y + r}L${x + l},${y + h - r}Q${x + l},${y + h} ${x + l - r},${y + h}L${x},${y + h}Z`; };
+const flat = t => t.replace(/\n/g, '. ');
+const hit = (x, y, w, h, tip) => `<rect class="hit" tabindex="0" x="${x}" y="${y}" width="${w}" height="${h}" data-tip="${esc(tip)}" aria-label="${esc(flat(tip))}"/>`;
+
+function vbars(W, items, o) {
+  o = o || {};
+  const H = o.H || 240, ml = 42, mr = 8, mt = 24, mb = 28, pw = W - ml - mr, ph = H - mt - mb;
+  const sc = nice(o.max !== undefined ? o.max : Math.max(0.01, ...items.map(i => i.v)));
+  let s = `<svg class="svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(o.aria || '')}">`;
+  for (const t of sc.ticks) { const y = mt + ph - t / sc.max * ph; s += `<line class="gl" x1="${ml}" x2="${W - mr}" y1="${y}" y2="${y}"/><text class="tk" x="${ml - 8}" y="${y + 4}" text-anchor="end">${pct(t, 0)}</text>`; }
+  const slot = pw / items.length, bw = Math.min(24, slot * 0.62);
+  items.forEach((it, i) => {
+    const cx = ml + slot * i + slot / 2, h = it.v / sc.max * ph, y = mt + ph - h;
+    if (it.n > 0 && h > 0.5) s += `<path class="${it.hi ? 'b-hi' : 'b-ctx'}${it.faded ? ' faded' : ''}" d="${vpath(cx - bw / 2, y, bw, h)}"/>`;
+    if (it.n > 0 && (items.length <= 12 || it.hi)) s += `<text class="lb${it.hi ? ' strong' : ''}" x="${cx}" y="${y - 6}" text-anchor="middle">${pct(it.v)}</text>`;
+    s += `<text class="tk" x="${cx}" y="${H - 8}" text-anchor="middle">${esc(it.label)}</text>`;
+    s += hit(ml + slot * i, mt, slot, ph + mb, it.tip);
+  });
+  return s + '</svg>';
+}
+
+function hbars(W, items, o) {
+  o = o || {};
+  const rh = o.rh || 30, th = Math.min(o.th || 16, 24), mt = 6, mr = 54;
+  const lw = o.lw || Math.min(150, 14 + Math.max(...items.map(i => i.label.length)) * 6.6);
+  const H = mt + items.length * rh + 6, max = Math.max(0.0001, ...items.map(i => i.v)), len = Math.max(20, W - lw - mr - 8);
+  let s = `<svg class="svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(o.aria || '')}">`;
+  s += `<line class="gl" x1="${lw}" x2="${lw}" y1="${mt}" y2="${H - 6}"/>`;
+  items.forEach((it, i) => {
+    const y = mt + i * rh, cy = y + rh / 2, l = it.v / max * len;
+    s += `<text class="lb" x="${lw - 8}" y="${cy + 4}" text-anchor="end">${esc(it.label)}</text>`;
+    if (it.n > 0 && l > 0.5) s += `<path class="${it.hi ? 'b-hi' : 'b-ctx'}${it.faded ? ' faded' : ''}" d="${hpath(lw, cy - th / 2, l, th)}"/>`;
+    if (it.n > 0) s += `<text class="lb${it.hi ? ' strong' : ''}" x="${lw + l + 6}" y="${cy + 4}">${o.fmt ? o.fmt(it.v) : pct(it.v)}</text>`;
+    s += hit(0, y, W, rh, it.tip);
+  });
+  return s + '</svg>';
+}
+
+function tbl(t) {
+  const num = t.num || [];
+  return `<div class="tw"><table><thead><tr>${t.head.map((h, i) => `<th class="${num.includes(i) ? 'num' : ''}">${esc(h)}</th>`).join('')}</tr></thead><tbody>${t.rows.map(r => `<tr>${r.map((c, i) => `<td class="${num.includes(i) ? 'num' : ''}">${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
+
+/* ---------- cards ---------- */
+function card(id, title, sub, span, extra) {
+  return `<section class="card ${span}"><header class="ch"><div class="ct"><h3 id="h-${id}">${esc(title)}</h3><p class="sub" id="s-${id}">${esc(sub || '')}</p></div>
+  <div class="ctl">${extra || ''}<div class="seg" role="group" aria-label="Show chart or table"><button data-tv="${id}" data-i="0" aria-pressed="true">Chart</button><button data-tv="${id}" data-i="1" aria-pressed="false">Table</button></div></div></header>
+  <div class="chart" id="c-${id}"></div></section>`;
+}
+function paint(id) {
+  const el = $('#c-' + id); if (!el || !REG[id]) return;
+  const W = Math.max(240, Math.floor(el.clientWidth));
+  const out = REG[id](W);
+  if (out.title) $('#h-' + id).textContent = out.title;
+  if (out.sub !== undefined) $('#s-' + id).textContent = out.sub;
+  el.innerHTML = TV[id] ? tbl(out.table) : out.chart;
+  document.querySelectorAll(`[data-tv="${id}"]`).forEach(b => b.setAttribute('aria-pressed', String((b.dataset.i === '1') === !!TV[id])));
+}
+const kpi = (label, value, sub) => `<section class="card kpi span-4"><div class="kl">${esc(label)}</div><div class="kv">${esc(value)}</div><div class="ks">${esc(sub)}</div></section>`;
+const scenSeg = () => `<div class="seg" role="group" aria-label="Model version">${['without', 'with'].map(k => `<button data-scen="${k}" aria-pressed="${S.scen === k}">${SCEN_NAME[k]}</button>`).join('')}</div>`;
+const noData = '<div class="empty">No sessions match these filters.</div>';
+
+/* ---------- pages ---------- */
+const PAGES = {};
+
+PAGES.overview = rs => {
+  const n = rs.length, k = rs.reduce((a, r) => a + r.y, 0), isAll = n === ALL.n;
+  const small = e => e.n > 0 && e.n < 300;
+  const tipFor = (name, e) => `${name}\nConversion ${pct(rate(e))}\n${int(e.k)} purchases from ${int(e.n)} sessions` + (small(e) ? '\nSmall sample, read with care' : '');
+
+  REG.month = W => {
+    const t = tally(rs, r => r.m);
+    const items = M.months.map(mo => { const e = t.get(mo.n) || { n: 0, k: 0 }; return { label: mo.abbr, v: rate(e), n: e.n, faded: small(e), tip: e.n ? tipFor(mo.name, e) : mo.name + '\nNo sessions' }; });
+    const ok = items.filter(i => i.n >= 100);
+    let title = 'Conversion by month';
+    if (ok.length >= 2) { const top = ok.reduce((a, b) => b.v > a.v ? b : a); top.hi = true; title = `Conversion peaks in ${top.label}`; }
+    return { title, chart: n ? vbars(W, items, { aria: 'Conversion rate by month', H: 250 }) : noData,
+      table: { head: ['Month', 'Conversion', 'Sessions'], num: [1, 2], rows: items.map(i => [i.label, i.n ? pct(i.v) : '–', int(i.n)]) } };
+  };
+  REG.visitor = W => {
+    const t = tally(rs, r => r.v);
+    const items = [...t.entries()].map(([k2, e]) => ({ label: VIS[k2], v: rate(e), n: e.n, faded: small(e), tip: tipFor(VIS[k2] + ' visitors', e) })).sort((a, b) => b.v - a.v);
+    let title = 'Conversion by visitor type';
+    if (items.length >= 2) { items[0].hi = true; title = `${items[0].label} visitors convert best`; }
+    return { title, chart: n ? hbars(W, items, { aria: 'Conversion rate by visitor type' }) : noData,
+      table: { head: ['Visitor type', 'Conversion', 'Sessions'], num: [1, 2], rows: items.map(i => [i.label, pct(i.v), int(i.n)]) } };
+  };
+  REG.traffic = W => {
+    const t = tally(rs, r => r.t);
+    const items = [...t.entries()].sort((a, b) => b[1].n - a[1].n).slice(0, 10)
+      .map(([k2, e]) => ({ label: 'Type ' + k2, v: rate(e), n: e.n, faded: small(e), tip: tipFor('Traffic type ' + k2, e) })).sort((a, b) => b.v - a.v);
+    let title = 'Conversion by traffic source';
+    if (items.length >= 2) { items[0].hi = true; title = 'Conversion varies a lot by traffic source'; }
+    return { title, chart: n ? hbars(W, items, { aria: 'Conversion rate by traffic type, top ten by sessions', rh: 26, th: 14 }) : noData,
+      table: { head: ['Traffic type', 'Conversion', 'Sessions'], num: [1, 2], rows: items.map(i => [i.label, pct(i.v), int(i.n)]) } };
+  };
+  REG.day = W => {
+    const t = tally(rs, r => r.w);
+    const items = [[0, 'Weekday'], [1, 'Weekend']].map(([k2, name]) => { const e = t.get(k2) || { n: 0, k: 0 }; return { label: name, v: rate(e), n: e.n, faded: small(e), tip: tipFor(name + ' sessions', e) }; });
+    let title = 'Conversion on weekdays and weekends';
+    if (items[0].n && items[1].n) { const top = items[0].v >= items[1].v ? items[0] : items[1]; top.hi = true; title = `${top.label}s convert ${Math.abs(items[0].v - items[1].v) < 0.05 ? 'slightly ' : ''}better`; }
+    return { title, chart: n ? hbars(W, items, { aria: 'Conversion rate on weekdays and weekends', rh: 40, th: 20 }) : noData,
+      table: { head: ['Day type', 'Conversion', 'Sessions'], num: [1, 2], rows: items.map(i => [i.label, i.n ? pct(i.v) : '–', int(i.n)]) } };
+  };
+  return `<div class="grid">
+    ${kpi('Sessions', int(n), isAll ? 'All sessions in the data' : pct(n / ALL.n, 0) + ' of all sessions')}
+    ${kpi('Purchases', int(k), isAll ? 'Sessions that ended in a purchase' : pct(k / ALL.k, 0) + ' of all purchases')}
+    ${kpi('Conversion rate', n ? pct(k / n) : '–', isAll ? 'Purchases divided by sessions' : 'All sessions: ' + pct(ALL.rate))}
+    ${card('month', 'Conversion by month', 'Share of sessions that ended in a purchase. Faded bars have fewer than 300 sessions.', 'span-8')}
+    ${card('visitor', 'Conversion by visitor type', 'Faded bars have fewer than 300 sessions.', 'span-4')}
+    ${card('traffic', 'Conversion by traffic source', 'Top 10 traffic types by sessions. Codes are anonymised in the source data.', 'span-6')}
+    ${card('day', 'Conversion on weekdays and weekends', 'Share of sessions that ended in a purchase.', 'span-6')}
+  </div>`;
+};
+
+PAGES.drivers = rs => {
+  const n = rs.length;
+  const band = (key, labels, noun, warn) => W => {
+    const t = tally(rs, r => r[key]);
+    const items = labels.map((l, i) => { const e = t.get(i) || { n: 0, k: 0 }; return { label: l, v: rate(e), n: e.n, faded: e.n > 0 && e.n < 300, tip: `${noun}: ${l}\nConversion ${pct(rate(e))}\n${int(e.k)} purchases from ${int(e.n)} sessions` }; });
+    const ok = items.filter(i => i.n >= 100);
+    let sub = warn || '';
+    if (ok.length >= 2) { const top = ok.reduce((a, b) => b.v > a.v ? b : a); top.hi = true; if (!warn) sub = `Highest: ${top.label} at ${pct(top.v)}`; }
+    return { title: 'Conversion by ' + noun.toLowerCase(), sub, chart: n ? hbars(W, items, { aria: 'Conversion rate by ' + noun.toLowerCase(), rh: 34, th: 18 }) : noData,
+      table: { head: [noun, 'Conversion', 'Sessions'], num: [1, 2], rows: items.map(i => [i.label, i.n ? pct(i.v) : '–', int(i.n)]) } };
+  };
+  REG.pb = band('pb', M.bands.pages, 'Product pages viewed');
+  REG.sb = band('sb', M.bands.time, 'Time on site');
+  REG.vb = band('vb', M.bands.value, 'Page value', 'Likely leakage: page value is measured before a purchase happens. See the note on the Targeting tab.');
+
+  REG.heat = W => {
+    const t = tally(rs, r => r.m * 10 + r.v);
+    const ml = 44, hh = 24, rh = 28, cw = (W - ml) / 3, H = hh + M.months.length * rh + 4, MAXV = 0.4;
+    let s = `<svg class="svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Conversion rate by month and visitor type">`;
+    VIS.forEach((v, j) => { s += `<text class="tk" x="${ml + cw * j + cw / 2}" y="${hh - 8}" text-anchor="middle">${v}</text>`; });
+    const trs = [];
+    M.months.forEach((mo, i) => {
+      const y = hh + i * rh, row = [mo.abbr];
+      s += `<text class="tk" x="${ml - 8}" y="${y + rh / 2 + 4}" text-anchor="end">${mo.abbr}</text>`;
+      VIS.forEach((v, j) => {
+        const e = t.get(mo.n * 10 + j) || { n: 0, k: 0 }, x = ml + cw * j, ok = e.n >= 30, inten = Math.min(1, rate(e) / MAXV);
+        const fill = ok ? `style="fill:color-mix(in oklab,var(--accent) ${Math.round(8 + inten * 84)}%,var(--surface))"` : 'style="fill:var(--grid)"';
+        const tip = `${mo.name}, ${v} visitors\n` + (e.n ? `Conversion ${pct(rate(e))}\n${int(e.k)} purchases from ${int(e.n)} sessions` + (ok ? '' : '\nToo few sessions to read') : 'No sessions');
+        s += `<rect x="${x + 1}" y="${y + 1}" width="${cw - 2}" height="${rh - 2}" rx="3" ${fill}/>`;
+        s += `<text class="hm ${ok ? (inten > 0.8 ? 'on' : 'off') : 'na'}" x="${x + cw / 2}" y="${y + rh / 2 + 4}" text-anchor="middle">${ok ? pct(rate(e)) : '–'}</text>`;
+        s += hit(x, y, cw, rh, tip);
+        row.push(ok ? pct(rate(e)) + ' (' + int(e.n) + ')' : e.n ? 'n=' + e.n : '–');
+      });
+      trs.push(row);
+    });
+    return { chart: n ? s + '</svg><div class="scale"><span>0%</span><i></i><span>40%+</span><span>A dash means fewer than 30 sessions.</span></div>' : noData,
+      table: { head: ['Month', 'Returning', 'New', 'Other'], num: [1, 2, 3], rows: trs } };
+  };
+
+  REG.imp = W => {
+    const key = S.scen + '_page_value';
+    const list = M.importance.filter(r => r.scenario === key).sort((a, b) => a.rank - b.rank).slice(0, 10);
+    const items = list.map((r, i) => ({ label: FEAT[r.feature] || r.feature, v: r.importance_mean, n: 1, hi: i === 0, tip: `${FEAT[r.feature] || r.feature}\nTest ROC-AUC drops by ${r.importance_mean.toFixed(3)} when shuffled` }));
+    const chart = hbars(W, items, { aria: 'Feature importance', rh: 28, th: 16, fmt: v => v.toFixed(3) });
+    return { title: 'What the model relies on', sub: `${SCEN_NAME[S.scen]}. Drop in test ROC-AUC when the feature is shuffled; bigger means more important.`, chart,
+      table: { head: ['Feature', 'Importance'], num: [1], rows: items.map(i => [i.label, i.v.toFixed(3)]) } };
+  };
+
+  return `<div class="grid">
+    ${card('pb', 'Conversion by product pages viewed', '', 'span-4')}
+    ${card('sb', 'Conversion by time on site', '', 'span-4')}
+    ${card('vb', 'Conversion by page value', '', 'span-4')}
+    ${card('heat', 'Conversion by month and visitor type', 'Darker means a higher share of sessions ended in a purchase.', 'span-7')}
+    ${card('imp', 'What the model relies on', '', 'span-5', scenSeg())}
+    <div class="span-12 note"><b>Page value caveat.</b> The strongest feature is page value, which is measured from pages seen before a purchase. It dominates the model and likely reflects the outcome, so switch to <b>Without page value</b> to see what drives purchases you could act on.</div>
+  </div>`;
+};
+
+PAGES.targeting = rs => {
+  const n = rs.length, run = M.run, base = run.base_conversion_rate;
+  const hv = k => M.holdout.find(h => h.variant === SCEN[k]);
+
+  REG.gain = W => {
+    const H = 290, ml = 44, mr = 18, mt = 12, mb = 38, pw = W - ml - mr, ph = H - mt - mb;
+    const X = v => ml + v * pw, Y = v => mt + ph - v * ph;
+    const sers = [{ key: 'without_page_value', name: 'Without page value', cls: 'l1' }, { key: 'with_page_value', name: 'With page value', cls: 'l2' }];
+    let s = `<svg class="svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Share of all purchases captured by contacting the top-scored sessions first">`;
+    [0, .25, .5, .75, 1].forEach(t => { s += `<line class="gl" x1="${ml}" x2="${W - mr}" y1="${Y(t)}" y2="${Y(t)}"/><text class="tk" x="${ml - 8}" y="${Y(t) + 4}" text-anchor="end">${pct(t, 0)}</text>`; });
+    [0, .2, .4, .6, .8, 1].forEach(t => { s += `<text class="tk" x="${X(t)}" y="${H - 20}" text-anchor="middle">${pct(t, 0)}</text>`; });
+    s += `<text class="tk" x="${ml + pw / 2}" y="${H - 4}" text-anchor="middle">Share of sessions contacted, best scores first</text>`;
+    s += `<line class="ref" x1="${X(0)}" y1="${Y(0)}" x2="${X(1)}" y2="${Y(1)}"/>`;
+    const byDec = {};
+    sers.forEach(se => {
+      const g = M.gain.filter(r => r.scenario === se.key).sort((a, b) => a.score_decile - b.score_decile);
+      byDec[se.key] = g;
+      s += `<path class="ln ${se.cls}" d="M${X(0)},${Y(0)}` + g.map(r => `L${X(r.cum_sessions_pct)},${Y(r.cum_purchases_pct)}`).join('') + '"/>';
+      const p2 = g[1];
+      s += `<circle class="dot" r="5" cx="${X(p2.cum_sessions_pct)}" cy="${Y(p2.cum_purchases_pct)}" fill="${se.cls === 'l1' ? 'var(--accent)' : 'var(--c2)'}"/>`;
+      s += `<text class="lb strong" x="${X(p2.cum_sessions_pct) + 10}" y="${Y(p2.cum_purchases_pct) + 4}">${pct(p2.cum_purchases_pct, 0)}</text>`;
+    });
+    const w10 = pw / 10;
+    for (let i = 0; i < 10; i++) {
+      const a = byDec.with_page_value[i], b = byDec.without_page_value[i];
+      const tip = `Top ${i + 1}0% of sessions\nWithout page value: ${pct(b.cum_purchases_pct)} of purchases (lift ${b.cum_lift.toFixed(1)})\nWith page value: ${pct(a.cum_purchases_pct)} of purchases (lift ${a.cum_lift.toFixed(1)})`;
+      s += hit(X((i + 1) / 10) - w10 / 2, mt, w10, ph + 20, tip);
+    }
+    const legend = `<div class="legend"><span><i class="sw"></i>Without page value (realistic)</span><span><i class="sw l2"></i>With page value</span><span><i class="sw ref"></i>Random targeting</span></div>`;
+    const rowsT = [];
+    for (let i = 0; i < 10; i++) { const a = byDec.with_page_value[i], b = byDec.without_page_value[i]; rowsT.push([`Top ${i + 1}0%`, pct(b.cum_purchases_pct), b.cum_lift.toFixed(2), pct(a.cum_purchases_pct), a.cum_lift.toFixed(2)]); }
+    const t2 = byDec.without_page_value[1], t2w = byDec.with_page_value[1];
+    return { title: `The top 20% of sessions hold ${pct(t2.cum_purchases_pct, 0)} to ${pct(t2w.cum_purchases_pct, 0)} of purchases`,
+      sub: 'Cumulative share of all purchases found when contacting the best-scored sessions first. All sessions, not affected by the filters.',
+      chart: legend + s + '</svg>',
+      table: { head: ['Sessions contacted', 'Without: purchases found', 'Without: lift', 'With: purchases found', 'With: lift'], num: [1, 2, 3, 4], rows: rowsT } };
+  };
+
+  REG.dec = W => {
+    const t = tally(rs, r => r.d);
+    const items = [];
+    for (let d = 1; d <= 10; d++) { const e = t.get(d) || { n: 0, k: 0 }; items.push({ label: String(d), v: rate(e), n: e.n, tip: `Score decile ${d}${d === 1 ? ' (highest scored)' : ''}\nConversion ${pct(rate(e))}\n${int(e.k)} purchases from ${int(e.n)} sessions` }); }
+    const ok = items.filter(i => i.n >= 30);
+    if (ok.length) ok.reduce((a, b) => b.v > a.v ? b : a).hi = true;
+    return { title: 'Conversion by model score decile', sub: 'Decile 1 holds the 10% of sessions the model scored highest. A steep drop means the scores rank well.',
+      chart: n ? vbars(W, items, { aria: 'Conversion rate by model score decile', H: 290 }) : noData,
+      table: { head: ['Decile', 'Conversion', 'Sessions'], num: [1, 2], rows: items.map(i => [i.label, i.n ? pct(i.v) : '–', int(i.n)]) } };
+  };
+
+  const hm = hv(S.scen);
+  const tiles = [['ROC-AUC', hm.roc_auc.toFixed(3)], ['PR-AUC', hm.pr_auc.toFixed(3)], ['Precision', pct(hm.precision, 0)], ['Recall', pct(hm.recall, 0)], ['F1 score', hm.f1.toFixed(2)]]
+    .map(([l, v]) => `<div class="tile"><div class="tl">${l}</div><div class="tv">${v}</div></div>`).join('');
+  const cm = `<div class="cm"><div class="h"></div><div class="h">Predicted: no purchase</div><div class="h">Predicted: purchase</div>
+    <div class="h">Actually no purchase</div><div class="ok"><b>${int(hm.true_negatives)}</b>correct</div><div class="err"><b>${int(hm.false_positives)}</b>flagged but did not buy</div>
+    <div class="h">Actually purchased</div><div class="err"><b>${int(hm.false_negatives)}</b>missed buyers</div><div class="ok"><b>${int(hm.true_positives)}</b>correct</div></div>`;
+
+  const sorted = rs.slice().sort((a, b) => b.p - a.p);
+  const dthr = run.decision_threshold;
+
+  return `<div class="grid">
+    <div class="span-12 note"><b>Read this first.</b> The model has two versions. <b>With page value</b> is very accurate, but page value is computed from the pages a visitor saw before a purchase, so it partly reveals the outcome. <b>Without page value</b> is the realistic version for scoring a visitor before they buy. Use the without numbers when you plan a real campaign.</div>
+    <section class="card span-12"><header class="ch"><div class="ct"><h3>Accuracy on sessions the model never saw</h3><p class="sub">Hold-out test set of ${int(run.test_sessions)} sessions. Overall conversion is ${pct(base)}, so "nobody buys" would be right ${pct(1 - base, 0)} of the time and find no buyers; that is why accuracy is not shown.</p></div><div class="ctl">${scenSeg()}</div></header>
+      <div class="mrow"><div class="tiles">${tiles}</div>${cm}</div></section>
+    ${card('gain', 'Targeting value', '', 'span-6')}
+    ${card('dec', 'Conversion by model score decile', '', 'span-6')}
+    <section class="card span-12"><header class="ch"><div class="ct"><h3>Choose the cut-off: who counts as a likely buyer?</h3><p class="sub">Uses the with-page-value scores for the sessions selected by the filters. Lower the cut-off to find more buyers but contact more people who will not buy.</p></div></header>
+      <div class="sl"><label for="thr">Cut-off</label><input id="thr" type="range" min="0.05" max="0.95" step="0.005" value="${S.thr}" aria-label="Purchase probability cut-off"><output id="thrv" for="thr"></output><button class="link" id="thrreset" type="button">Reset to ${dthr.toFixed(3)}</button></div>
+      <div class="tiles" id="thrstats"></div></section>
+    <section class="card span-12"><header class="ch"><div class="ct"><h3 id="sessTitle">${sessScope === 'top50' ? 'Top 50 sessions by purchase probability' : 'All filtered sessions by purchase probability'}</h3><p class="sub">Out-of-fold scores: each session was scored by a model that did not train on it. High means at or above the ${dthr.toFixed(3)} cut-off; Medium is above the ${pct(base)} average.</p></div>
+      <div class="ctl">
+        <div class="seg" role="group" aria-label="Sessions scope">
+          <button type="button" data-scope="top50" aria-pressed="${sessScope === 'top50'}">Top 50</button>
+          <button type="button" data-scope="all" aria-pressed="${sessScope === 'all'}">All (${int(sorted.length)})</button>
+        </div>
+        <select class="pg-select" id="sessSize" aria-label="Sessions per page">
+          <option value="10"${sessSize === 10 ? ' selected' : ''}>10 / page</option>
+          <option value="25"${sessSize === 25 ? ' selected' : ''}>25 / page</option>
+          <option value="50"${sessSize === 50 ? ' selected' : ''}>50 / page</option>
+        </select>
+      </div></header>
+      ${n ? `<div class="tw"><table><thead><tr><th class="num">Session</th><th class="num">Probability</th><th>Band</th><th>Visitor</th><th>Month</th><th class="num">Product pages</th><th>Outcome</th></tr></thead><tbody id="sessBody"></tbody></table></div><div class="pager" id="sessPager"></div>` : noData}</section>
+    <section class="card span-12"><header class="ch"><div class="ct"><h3>Models compared</h3><p class="sub">5-fold cross-validation on the training data. The best model without class weights was chosen; weights did not improve ranking and distort probabilities. Gradient boosting and random forest are close.</p></div></header>
+      ${tbl({ head: ['Model', 'Class weight', 'CV ROC-AUC', 'CV PR-AUC'], num: [2, 3], rows: M.comparison.map(c => [c.model.replace(/_/g, ' '), c.class_weight, `${c.cv_roc_auc_mean.toFixed(3)} ± ${c.cv_roc_auc_std.toFixed(3)}`, `${c.cv_pr_auc_mean.toFixed(3)} ± ${c.cv_pr_auc_std.toFixed(3)}`]) })}</section>
+  </div>`;
+};
+
+let sessScope = 'top50', sessPage = 1, sessSize = 10;
+function pagerHtml(kind, page, total, size) {
+  const totalPages = Math.max(1, Math.ceil(total / size));
+  const p = Math.max(1, Math.min(page, totalPages));
+  const start = total ? (p - 1) * size + 1 : 0;
+  const end = Math.min(p * size, total);
+  const nums = [];
+  if (totalPages <= 7) {
+    for (let i = 1; i <= totalPages; i++) nums.push(i);
+  } else {
+    nums.push(1);
+    if (p > 3) nums.push('...');
+    for (let i = Math.max(2, p - 1); i <= Math.min(totalPages - 1, p + 1); i++) nums.push(i);
+    if (p < totalPages - 2) nums.push('...');
+    nums.push(totalPages);
+  }
+  const btns = [
+    `<button class="pg-btn" type="button" data-pg="${kind}" data-p="${p - 1}" ${p <= 1 ? 'disabled' : ''}>Prev</button>`,
+    ...nums.map(x => x === '...'
+      ? `<span class="pg-dots">…</span>`
+      : `<button class="pg-btn" type="button" data-pg="${kind}" data-p="${x}" ${x === p ? 'aria-current="page"' : ''}>${x}</button>`),
+    `<button class="pg-btn" type="button" data-pg="${kind}" data-p="${p + 1}" ${p >= totalPages ? 'disabled' : ''}>Next</button>`
+  ].join('');
+  return `<span>Showing ${int(start)}–${int(end)} of ${int(total)} · Page ${int(p)} of ${int(totalPages)}</span><div class="pager-controls">${btns}</div>`;
+}
+
+function renderSessionsTable() {
+  const body = $('#sessBody'), pager = $('#sessPager');
+  if (!body || !pager) return;
+  const run = M.run, base = run.base_conversion_rate, dthr = run.decision_threshold;
+  let list = CUR.slice().sort((a, b) => b.p - a.p);
+  if (sessScope === 'top50') list = list.slice(0, 50);
+  const total = list.length;
+  const totalPages = Math.max(1, Math.ceil(total / sessSize));
+  if (sessPage > totalPages) sessPage = totalPages;
+  const start = (sessPage - 1) * sessSize;
+  const slice = list.slice(start, start + sessSize);
+  const titleEl = $('#sessTitle');
+  if (titleEl) titleEl.textContent = sessScope === 'top50' ? 'Top 50 sessions by purchase probability' : `All ${int(total)} filtered sessions by purchase probability`;
+  body.innerHTML = slice.map(r => {
+    const band = r.p >= dthr ? ['hi', 'High'] : r.p >= base ? ['mid', 'Medium'] : ['lo', 'Low'];
+    return `<tr><td class="num">${r.id}</td><td class="num">${pct(r.p)}<span class="pbar"><i style="width:${Math.round(r.p * 100)}%"></i></span></td><td><span class="pill ${band[0]}">${band[1]}</span></td><td>${VIS[r.v]}</td><td>${M.months.find(m => m.n === r.m).abbr}</td><td class="num">${r.pp}</td><td><span class="pill ${r.y ? 'good' : 'bad'}">${r.y ? 'Bought' : 'Did not buy'}</span></td></tr>`;
+  }).join('');
+  pager.innerHTML = pagerHtml('sess', sessPage, total, sessSize);
+}
+
+function updateThr() {
+  const t = S.thr; let flag = 0, tp = 0, pos = 0;
+  for (const r of CUR) { pos += r.y; if (r.p >= t) { flag++; tp += r.y; } }
+  const prec = flag ? tp / flag : 0, rec = pos ? tp / pos : 0, f1 = prec + rec ? 2 * prec * rec / (prec + rec) : 0;
+  const o = $('#thrv'); if (o) o.textContent = t.toFixed(3);
+  const el = $('#thrstats'); if (!el) return;
+  const T = (l, v) => `<div class="tile"><div class="tl">${l}</div><div class="tv">${v}</div></div>`;
+  el.innerHTML = T('Sessions flagged', int(flag)) + T('Real buyers found', int(tp)) + T('Precision', flag ? pct(prec, 1) : '–') + T('Recall', pos ? pct(rec, 1) : '–') + T('F1 score', flag ? f1.toFixed(2) : '–') + T('Buyers missed', int(pos - tp));
+}
+
+const DICT_FIELDS = [
+  { name: 'session_id', raw: 'Row index (1..12,205)', cat: 'Raw / ID', cls: 'raw', desc: 'Unique identifier assigned to each cleaned browsing session.', type: 'Integer (1 to 12,205)', prep: 'Assigned after removing 125 duplicate rows.' },
+  { name: 'month', raw: 'Month', cat: 'Raw / Context', cls: 'raw', desc: 'Calendar month in which the visit occurred. January and April are absent from the source data.', type: 'Text (Feb, Mar, May–Dec)', prep: 'Standardized "June" to "Jun"; joined to dim_month (month_num 2–12); one-hot encoded for ML.' },
+  { name: 'visitor_type', raw: 'VisitorType', cat: 'Raw / Context', cls: 'raw', desc: 'Whether the shopper has visited the store before (Returning: 10,431; New: 1,693; Other: 81).', type: 'Category (3 values)', prep: 'Validated via SQL CHECK constraint; one-hot encoded for ML.' },
+  { name: 'is_weekend', raw: 'Weekend', cat: 'Raw / Context', cls: 'raw', desc: 'Whether the visit happened on a Saturday or Sunday.', type: 'Boolean (0 = Weekday, 1 = Weekend)', prep: 'Cast from True/False to integer 0/1.' },
+  { name: 'special_day', raw: 'SpecialDay', cat: 'Raw / Context', cls: 'raw', desc: 'Closeness of the visit date to a major shopping holiday (such as Valentine’s Day or Mother’s Day).', type: 'Decimal (0.0 to 1.0)', prep: 'Checked in [0, 1]; StandardScaler applied for Logistic Regression only.' },
+  { name: 'region', raw: 'Region', cat: 'Raw / Context', cls: 'raw', desc: 'Geographic region code of the visitor. Anonymized integer IDs in the source dataset.', type: 'Integer (1 to 9)', prep: 'Treated as categorical; one-hot encoded for ML.' },
+  { name: 'traffic_type', raw: 'TrafficType', cat: 'Raw / Context', cls: 'raw', desc: 'Marketing or referral channel code (e.g., search, ad, direct). Anonymized integer IDs.', type: 'Integer (1 to 20)', prep: 'Treated as categorical; one-hot encoded for ML.' },
+  { name: 'browser', raw: 'Browser', cat: 'Raw / Context', cls: 'raw', desc: 'Web browser code used during the visit. Anonymized integer IDs.', type: 'Integer (1 to 13)', prep: 'Treated as categorical; one-hot encoded for ML.' },
+  { name: 'operating_system', raw: 'OperatingSystems', cat: 'Raw / Context', cls: 'raw', desc: 'Device operating system code. Anonymized integer IDs.', type: 'Integer (1 to 8)', prep: 'Treated as categorical; one-hot encoded for ML.' },
+  { name: 'administrative_pages', raw: 'Administrative', cat: 'Raw / Behavior', cls: 'raw', desc: 'Number of account, login, or policy pages viewed during the visit.', type: 'Integer (>= 0)', prep: 'Checked >= 0; log1p + StandardScaler for Logistic Regression only.' },
+  { name: 'administrative_seconds', raw: 'Administrative_Duration', cat: 'Raw / Behavior', cls: 'raw', desc: 'Total time (in seconds) spent on account/administrative pages.', type: 'Decimal (>= 0)', prep: 'Checked >= 0; log1p + StandardScaler for Logistic Regression only.' },
+  { name: 'informational_pages', raw: 'Informational', cat: 'Raw / Behavior', cls: 'raw', desc: 'Number of store info, FAQ, or contact pages viewed.', type: 'Integer (>= 0)', prep: 'Checked >= 0; log1p + StandardScaler for Logistic Regression only.' },
+  { name: 'informational_seconds', raw: 'Informational_Duration', cat: 'Raw / Behavior', cls: 'raw', desc: 'Total time (in seconds) spent on informational pages.', type: 'Decimal (>= 0)', prep: 'Checked >= 0; log1p + StandardScaler for Logistic Regression only.' },
+  { name: 'product_pages', raw: 'ProductRelated', cat: 'Raw / Behavior', cls: 'raw', desc: 'Number of product pages viewed during the session.', type: 'Integer (>= 0)', prep: 'Checked >= 0; log1p + StandardScaler for Logistic Regression only.' },
+  { name: 'product_seconds', raw: 'ProductRelated_Duration', cat: 'Raw / Behavior', cls: 'raw', desc: 'Total time (in seconds) spent browsing product pages.', type: 'Decimal (>= 0)', prep: 'Checked >= 0; log1p + StandardScaler for Logistic Regression only.' },
+  { name: 'bounce_rate', raw: 'BounceRates', cat: 'Raw / Behavior', cls: 'raw', desc: 'Average bounce rate of the pages visited (how often visitors leave from that page without clicking further).', type: 'Decimal (0.0 to 0.2+)', prep: 'Checked in [0, 1]; StandardScaler for Logistic Regression only.' },
+  { name: 'exit_rate', raw: 'ExitRates', cat: 'Raw / Behavior', cls: 'raw', desc: 'Average exit rate of the pages visited (how often a page is the last page of a session).', type: 'Decimal (0.0 to 0.2+)', prep: 'Checked in [0, 1]; StandardScaler for Logistic Regression only.' },
+  { name: 'page_value', raw: 'PageValues', cat: 'Raw / Behavior', cls: 'raw', desc: 'Average Google Analytics value of pages visited before a transaction. High values strongly signal checkout pages (potential leakage).', type: 'Decimal (>= 0)', prep: 'Checked >= 0; log1p + StandardScaler for LR; excluded in "Without page value" model.' },
+  { name: 'purchased', raw: 'Revenue', cat: 'Outcome', cls: 'mod', desc: 'Target outcome: whether the session ended in a completed purchase (1,908 purchases; 15.63%).', type: 'Boolean (0 = No, 1 = Yes)', prep: 'Cast from True/False to integer 0/1.' },
+  { name: 'total_pages', raw: 'SQL derived', cat: 'Engineered', cls: 'eng', desc: 'Sum of administrative, informational, and product pages viewed in the session.', type: 'Integer (>= 0)', prep: 'Computed in SQL view v_sessions_enriched; log1p + StandardScaler for LR.' },
+  { name: 'total_seconds', raw: 'SQL derived', cat: 'Engineered', cls: 'eng', desc: 'Total seconds spent across all page types in the session.', type: 'Decimal (>= 0)', prep: 'Computed in SQL view; log1p + StandardScaler for LR.' },
+  { name: 'seconds_per_page', raw: 'SQL derived', cat: 'Engineered', cls: 'eng', desc: 'Average time spent per page viewed (total_seconds / total_pages; 0 if 0 pages).', type: 'Decimal (>= 0)', prep: 'Computed in SQL view; log1p + StandardScaler for LR.' },
+  { name: 'product_page_share', raw: 'SQL derived', cat: 'Engineered', cls: 'eng', desc: 'Proportion of all viewed pages that were product pages (0 to 1).', type: 'Decimal (0.0 to 1.0)', prep: 'Computed in SQL view; StandardScaler for LR.' },
+  { name: 'product_pages_band', raw: 'SQL derived', cat: 'Engineered', cls: 'eng', desc: 'Manager-friendly grouping of product pages viewed: 0–5, 6–20, 21–50, 51+.', type: 'Category (4 bands)', prep: 'Bucketed in SQL view for dashboard breakdowns.' },
+  { name: 'session_length_band', raw: 'SQL derived', cat: 'Engineered', cls: 'eng', desc: 'Manager-friendly grouping of total time on site: <1 min, 1–5 min, 5–15 min, 15+ min.', type: 'Category (4 bands)', prep: 'Bucketed in SQL view for dashboard breakdowns.' },
+  { name: 'page_value_band', raw: 'SQL derived', cat: 'Engineered', cls: 'eng', desc: 'Manager-friendly grouping of page value: Zero, >0 to 10, >10 to 30, >30.', type: 'Category (4 bands)', prep: 'Bucketed in SQL view for dashboard breakdowns.' },
+  { name: 'p_purchase / intent_band / score_decile', raw: 'Model output', cat: 'Model Output', cls: 'mod', desc: 'Estimated purchase probability (0–1), High/Medium/Low intent label, and 1–10 score rank.', type: 'Probability / Band / Decile', prep: 'Generated out-of-fold via 5-fold CV Gradient Boosting; threshold 0.3549.' }
+];
+
+let dictQuery = '', dictPage = 1, dictSize = 10;
+function renderDictTable() {
+  const body = $('#ddBody'), pager = $('#ddPager');
+  const q = dictQuery.trim().toLowerCase();
+  const list = q ? DICT_FIELDS.filter(f => (f.name + ' ' + f.raw + ' ' + f.cat + ' ' + f.desc + ' ' + f.prep).toLowerCase().includes(q)) : DICT_FIELDS;
+  const total = list.length;
+  const totalPages = Math.max(1, Math.ceil(total / dictSize));
+  if (dictPage > totalPages) dictPage = totalPages;
+  const start = (dictPage - 1) * dictSize;
+  const slice = list.slice(start, start + dictSize);
+  if (body) {
+    body.innerHTML = slice.length
+      ? slice.map(f => `<tr><td><code>${esc(f.name)}</code><div style="font-size:11.5px;color:var(--mute)">Source: ${esc(f.raw)}</div></td><td><span class="badge ${f.cls}">${esc(f.cat)}</span></td><td>${esc(f.desc)}</td><td>${esc(f.type)}</td><td>${esc(f.prep)}</td></tr>`).join('')
+      : `<tr><td colspan="5" class="empty">No fields match "${esc(dictQuery)}".</td></tr>`;
+  }
+  if (pager) pager.innerHTML = pagerHtml('dict', dictPage, total, dictSize);
+}
+
+PAGES.dictionary = () => {
+  const run = M.run;
+  return `<div class="grid">
+    ${kpi('Data source', 'UCI #468', 'Online Shoppers Purchasing Intention (Sakar et al., 2019)')}
+    ${kpi('Clean sessions', '12,205', '12,330 raw rows minus 125 exact duplicates (0 missing)')}
+    ${kpi('Primary model', 'Gradient Boosting', `5-fold CV · ${int(run.test_sessions)} hold-out · cut-off ${run.decision_threshold.toFixed(4)}`)}
+
+    <section class="card span-6">
+      <header class="ch"><div class="ct"><h3>1. Source of data &amp; coverage</h3><p class="sub">Where the dataset comes from and what each row represents</p></div></header>
+      <ul class="dd-list">
+        <li><b>Dataset:</b> UCI Machine Learning Repository, Dataset #468 — <i>Online Shoppers Purchasing Intention</i> (Sakar, Polat, Katircioglu, &amp; Kastro, 2019).</li>
+        <li><b>Granularity:</b> One row = one anonymous e-commerce browsing session (12,330 raw sessions, 18 original attributes). Individual customer IDs and product SKUs are not recorded.</li>
+        <li><b>Time coverage:</b> Covers one year across <b>10 months</b> (Feb, Mar, May, Jun, Jul, Aug, Sep, Oct, Nov, Dec). <b>January (1) and April (4) are missing</b> from the original source data.</li>
+        <li><b>Visitor mix (cleaned):</b> 10,431 Returning Visitors (85.5%), 1,693 New Visitors (13.9%), and 81 Other (0.7%).</li>
+        <li><b>Anonymized fields:</b> Region, Traffic Type, Browser, and Operating System are numeric codes in the source data without external label lookups.</li>
+      </ul>
+    </section>
+
+    <section class="card span-6">
+      <header class="ch"><div class="ct"><h3>2. Data cleaning &amp; quality checks</h3><p class="sub">Exact steps performed in Python &amp; SQLite before analysis</p></div></header>
+      <ul class="dd-list">
+        <li><b>Missing values check:</b> Checked all 18 columns across 12,330 rows — <b>0 missing / null values</b> found.</li>
+        <li><b>Duplicate removal:</b> Removed <b>125 exact duplicate rows</b> (identical across all 18 attributes), leaving <b>12,205 clean sessions</b> (1,908 purchases = 15.63% conversion; 10,297 non-purchases).</li>
+        <li><b>Text &amp; date standardization:</b> Standardized <code>"June"</code> to <code>"Jun"</code> and mapped all months to numeric order (<code>dim_month</code>) so chronological sorting works cleanly.</li>
+        <li><b>Type casting:</b> Converted boolean flags (<code>Weekend</code>, <code>Revenue</code>) into integer <code>0/1</code> indicators (<code>is_weekend</code>, <code>purchased</code>).</li>
+        <li><b>Database guardrails:</b> SQLite <code>CHECK</code> constraints enforce non-negative page counts/durations, <code>bounce_rate</code>, <code>exit_rate</code>, and <code>special_day</code> within <code>[0, 1]</code>, and valid visitor categories.</li>
+      </ul>
+    </section>
+
+    <section class="card span-6">
+      <header class="ch"><div class="ct"><h3>3. Normalization &amp; feature engineering</h3><p class="sub">How raw clicks and durations are prepared for charts and machine learning</p></div></header>
+      <ul class="dd-list">
+        <li><b>Engineered SQL features:</b> Added <code>total_pages</code>, <code>total_seconds</code>, <code>seconds_per_page</code>, and <code>product_page_share</code> in <code>v_sessions_enriched</code>, plus manager-friendly bands (<code>product_pages_band</code>, <code>session_length_band</code>, <code>page_value_band</code>).</li>
+        <li><b>Skewness &amp; scaling (Logistic Regression only):</b> Because browsing counts and durations are heavily right-skewed, Logistic Regression applies <code>log1p</code> followed by <code>StandardScaler</code> (zero mean, unit variance) to page/duration/page-value features, and <code>StandardScaler</code> to bounded ratios (<code>bounce_rate</code>, <code>exit_rate</code>, <code>special_day</code>, <code>product_page_share</code>).</li>
+        <li><b>Tree models (unscaled):</b> Gradient Boosting and Random Forest use raw numeric values without log/z-score scaling because decision trees are scale-invariant.</li>
+        <li><b>Categorical encoding:</b> All models apply <code>OneHotEncoder</code> to <code>month</code>, <code>visitor_type</code>, <code>operating_system</code>, <code>browser</code>, <code>region</code>, and <code>traffic_type</code>.</li>
+      </ul>
+    </section>
+
+    <section class="card span-6">
+      <header class="ch"><div class="ct"><h3>4. Modeling, validation &amp; important caveats</h3><p class="sub">How purchase probabilities are estimated and what to watch out for</p></div></header>
+      <ul class="dd-list">
+        <li><b>Train / test split:</b> Stratified 80% training / 20% hold-out test split (preserving the 15.63% purchase rate in both sets).</li>
+        <li><b>Model selection:</b> Compared Logistic Regression, Random Forest, and HistGradientBoosting using 5-fold cross-validation. HistGradientBoosting achieved the strongest ranking performance without class weights.</li>
+        <li><b>Honest session scoring:</b> Displayed session probabilities are <b>out-of-fold (OOF)</b> predictions — each session is scored by a model that never saw it during training.</li>
+        <li><b>Decision cut-off:</b> The default cut-off (<b>0.3549</b>) maximizes out-of-fold F1 score, balancing precision and recall.</li>
+      </ul>
+      <div class="dd-note warn"><b>Manager caveat — Page value leakage:</b> <code>page_value</code> measures the historical dollar value of pages visited before a transaction, so checkout pages naturally carry high values. Use the <b>"Without page value"</b> toggle on the Targeting tab to see how well the model predicts intent earlier in the visit.</div>
+    </section>
+
+    <section class="card span-12">
+      <header class="ch">
+        <div class="ct"><h3>5. Complete field-by-field data dictionary</h3><p class="sub">Every original, cleaned, engineered, and model-generated column used in this project (${DICT_FIELDS.length} fields)</p></div>
+        <div class="dd-controls">
+          <input class="dd-search" id="ddSearch" type="search" value="${esc(dictQuery)}" placeholder="Filter fields (e.g. page_value, bounce, month)..." aria-label="Filter data dictionary fields">
+          <select class="pg-select" id="ddSize" aria-label="Fields per page">
+            <option value="5"${dictSize === 5 ? ' selected' : ''}>5 / page</option>
+            <option value="10"${dictSize === 10 ? ' selected' : ''}>10 / page</option>
+            <option value="25"${dictSize === 25 ? ' selected' : ''}>25 / page</option>
+          </select>
+        </div>
+      </header>
+      <div class="tw">
+        <table>
+          <thead><tr><th>Field &amp; source name</th><th>Category</th><th>Plain-English meaning (for managers)</th><th>Type &amp; range / values</th><th>Cleaning &amp; normalization</th></tr></thead>
+          <tbody id="ddBody"></tbody>
+        </table>
+      </div>
+      <div class="pager" id="ddPager"></div>
+    </section>
+  </div>`;
+};
+
+/* ---------- Direct PDF Download (pure JS, offline, plain-English manager report) ---------- */
+function activeFilterSummary() {
+  const parts = [];
+  if (S.m.size) parts.push('Months: ' + M.months.filter(m => S.m.has(m.n)).map(m => m.abbr).join(', '));
+  if (S.v.size) parts.push('Visitors: ' + [...S.v].sort().map(v => VIS[v]).join(', '));
+  if (S.r.size) parts.push('Regions: ' + [...S.r].sort((a, b) => a - b).join(', '));
+  return parts.length ? parts.join(' | ') : 'All sessions (no filters applied)';
+}
+
+const PDF_SVG_CSS = `:root{--accent:#2563eb;--surface:#ffffff;--grid:#e2e8f0;--ink:#0f172a;--ink2:#334155;--mute:#475569;--ctx:#94a3b8;--c2:#7c3aed;--on-accent:#ffffff;--font:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.svg{display:block;overflow:visible}.gl{stroke:#e2e8f0;stroke-width:1}.tk{fill:#475569;font-size:11px;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.lb{fill:#334155;font-size:11.5px;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}.lb.strong{fill:#0f172a;font-weight:600}
+.b-hi{fill:#2563eb}.b-ctx{fill:#94a3b8}.faded{opacity:.5}.hit{fill:transparent}.ln{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.l1{stroke:#2563eb}.l2{stroke:#7c3aed}.ref{fill:none;stroke:#475569;stroke-width:1.5;stroke-dasharray:6 4}.dot{stroke:#ffffff;stroke-width:2}
+.hm{font-size:11.5px;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}.hm.on{fill:#ffffff}.hm.off{fill:#0f172a}.hm.na{fill:#475569}`;
+
+function svgToImg(html) {
+  return new Promise(resolve => {
+    if (!html) return resolve(null);
+    const m = html.match(/<svg[\s\S]*?<\/svg>/i);
+    if (!m) return resolve(null);
+    let svg = m[0];
+    if (!/xmlns=/.test(svg)) svg = svg.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"');
+    svg = svg.replace(/(<svg[^>]*>)/i, `$1<style>${PDF_SVG_CSS}</style>`);
+    const url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = url;
+  });
+}
+
+function wrapLines(ctx, text, maxW) {
+  const out = [];
+  for (const para of text.split('\n')) {
+    const words = para.split(/\s+/).filter(Boolean);
+    let line = '';
+    for (const w of words) {
+      const test = line ? line + ' ' + w : w;
+      if (ctx.measureText(test).width > maxW && line) { out.push(line); line = w; }
+      else line = test;
+    }
+    out.push(line);
+  }
+  return out;
+}
+
+function imagesToPdfBlob(pages) {
+  const enc = new TextEncoder();
+  const chunks = [];
+  const offsets = [0];
+  let pos = 0;
+  const push = d => { const b = typeof d === 'string' ? enc.encode(d) : d; chunks.push(b); pos += b.length; };
+  const startObj = id => { offsets[id] = pos; push(`${id} 0 obj\n`); };
+  const endObj = () => push('\nendobj\n');
+
+  push('%PDF-1.4\n%\xFF\xFF\xFF\xFF\n');
+  const n = pages.length;
+  const kids = [];
+  for (let i = 0; i < n; i++) kids.push(`${3 + i * 3} 0 R`);
+
+  startObj(1); push('<< /Type /Catalog /Pages 2 0 R >>'); endObj();
+  startObj(2); push(`<< /Type /Pages /Kids [${kids.join(' ')}] /Count ${n} >>`); endObj();
+
+  for (let i = 0; i < n; i++) {
+    const pgId = 3 + i * 3, ctId = pgId + 1, imId = pgId + 2;
+    const { bytes, w, h } = pages[i];
+    const stream = `q 595.28 0 0 841.89 0 0 cm /Im${i} Do Q`;
+    startObj(pgId);
+    push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im${i} ${imId} 0 R >> >> /Contents ${ctId} 0 R >>`);
+    endObj();
+    startObj(ctId);
+    push(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
+    endObj();
+    startObj(imId);
+    push(`<< /Type /XObject /Subtype /Image /Width ${w} /Height ${h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${bytes.length} >>\nstream\n`);
+    push(bytes);
+    push('\nendstream');
+    endObj();
+  }
+
+  const xrefPos = pos;
+  const total = 2 + n * 3 + 1;
+  push(`xref\n0 ${total}\n0000000000 65535 f \n`);
+  for (let id = 1; id < total; id++) {
+    push(String(offsets[id]).padStart(10, '0') + ' 00000 n \n');
+  }
+  push(`trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF`);
+  return new Blob(chunks, { type: 'application/pdf' });
+}
+
+async function exportPDF() {
+  const btn = $('#exportPdf');
+  if (btn) { btn.disabled = true; btn.textContent = 'Generating PDF…'; }
+  try {
+    const rs = CUR, n = rs.length, k = rs.reduce((a, r) => a + r.y, 0);
+    const run = M.run, hm = M.holdout.find(h => h.variant === SCEN[S.scen]), f1 = hm.f1;
+    const savedPage = S.page;
+    PAGES.overview(rs);
+    PAGES.drivers(rs);
+    PAGES.targeting(rs);
+
+    const specs = [
+      { id: 'month', title: 'Conversion by month', w: 960, explain: 'What this shows: Each bar shows the percentage of website visits in that month that ended in a purchase (conversion rate).\nHow to read it: Taller bars mean shoppers were more likely to buy in that month (such as late-year holiday shopping in November). Faded bars have fewer than 300 visits, so treat those percentages cautiously. January and April are absent from the source data.' },
+      { id: 'visitor', title: 'Conversion by visitor type', w: 960, explain: 'What this shows: Compares how often Returning Visitors, New Visitors, and Other visitors complete a purchase.\nHow to read it: Longer bars mean a higher share of visits end in a sale. Managers can use this to balance spending between bringing back past visitors and converting first-time shoppers.' },
+      { id: 'traffic', title: 'Conversion by traffic source', w: 960, explain: 'What this shows: Compares purchase rates across the top 10 traffic sources (how shoppers reached the site, such as search engines, ads, or direct links).\nHow to read it: Some channels bring casual browsers while others bring ready-to-buy shoppers. Traffic source numbers are anonymized codes in the source dataset.' },
+      { id: 'day', title: 'Conversion on weekdays and weekends', w: 960, explain: 'What this shows: Compares whether shoppers are more likely to buy on weekdays versus weekends.\nHow to read it: A longer bar indicates stronger buying intent on those days, helping teams time promotions and support coverage.' },
+      { id: 'pb', title: 'Conversion by product pages viewed', w: 960, explain: 'What this shows: Groups visits by how many product pages a shopper viewed (from 0–5 up to 51+ pages) and shows the purchase rate for each group.\nHow to read it: Shoppers who browse more product pages convert at much higher rates — deep product browsing is a clear sign of genuine buying interest.' },
+      { id: 'sb', title: 'Conversion by time on site', w: 960, explain: 'What this shows: Groups visits by total time spent on the site (from under 1 minute to over 15 minutes).\nHow to read it: Quick visits under 1 minute rarely end in a purchase, whereas longer sessions show much higher buying rates as shoppers compare and decide.' },
+      { id: 'vb', title: 'Conversion by page value', w: 960, explain: 'What this shows: Groups visits by "Page Value" — an analytics score reflecting whether the visitor viewed high-value pages linked to past transactions.\nImportant note for managers: High page value often happens because a shopper already entered checkout. That is why our prediction model also includes a "Without page value" mode to spot buyers earlier.' },
+      { id: 'heat', title: 'Conversion by month and visitor type', w: 960, explain: 'What this shows: A color grid combining Month (rows) and Visitor Type (columns).\nHow to read it: Darker blue cells mean a higher percentage of visits ended in a purchase; gray cells with dashes have fewer than 30 visits. This helps spot seasonal peaks for new versus returning shoppers.' },
+      { id: 'imp', title: 'What the model relies on', w: 960, explain: `What this shows: Ranks which shopper behaviors the prediction model relies on most to tell buyers apart from browsers (currently showing: ${SCEN_NAME[S.scen]}).\nHow to read it: Longer bars have a bigger influence on the model score. Removing page value shifts focus to early browsing clues like exit rate, product page share, and time on site.` },
+      { id: 'gain', title: 'Targeting value', w: 960, explain: 'What this shows: Demonstrates the business value of contacting top-ranked shoppers instead of messaging everyone.\nHow to read it: The dashed diagonal line is random guessing. The solid curves show how quickly you capture real buyers when sorting visitors by model score — contacting just the top 20%–30% captures most buyers.' },
+      { id: 'dec', title: 'Conversion by model score decile', w: 960, explain: 'What this shows: Divides all visitors into 10 equal-sized groups ("deciles"), from Group 1 (highest model score) to Group 10 (lowest score).\nHow to read it: A tall bar in Group 1 followed by a steep drop confirms the model reliably puts actual buyers at the top of the list.' }
+    ];
+
+    const rendered = [];
+    for (const sp of specs) {
+      const fn = REG[sp.id];
+      if (!fn) continue;
+      const res = fn(sp.w);
+      const img = await svgToImg(res.chart);
+      rendered.push({ title: res.title || sp.title, sub: res.sub || '', img, explain: sp.explain });
+    }
+
+    // Restore active page REG
+    Object.keys(REG).forEach(x => delete REG[x]);
+    PAGES[savedPage](rs);
+    Object.keys(REG).forEach(paint);
+
+    // Draw A4 pages at 1240 x 1754 px
+    const PW = 1240, PH = 1754, MGN = 64, CW = PW - MGN * 2;
+    const FNT = 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif';
+    const pages = [];
+    let canvas, ctx, y;
+
+    const newPage = (pageNum) => {
+      canvas = document.createElement('canvas');
+      canvas.width = PW; canvas.height = PH;
+      ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, PW, PH);
+      y = MGN;
+      ctx.fillStyle = '#64748b';
+      ctx.font = `500 18px ${FNT}`;
+      ctx.fillText(`Purchase Intent Report  ·  Page ${pageNum}`, MGN, PH - 28);
+    };
+    const commitPage = () => {
+      const b64 = canvas.toDataURL('image/jpeg', 0.90).split(',')[1];
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      pages.push({ bytes, w: PW, h: PH });
+    };
+
+    newPage(1);
+    // Header
+    ctx.fillStyle = '#0f172a';
+    ctx.font = `700 38px ${FNT}`;
+    ctx.fillText('Purchase Intent — Manager Report', MGN, y + 34);
+    y += 48;
+    ctx.fillStyle = '#1d4ed8';
+    ctx.font = `600 20px ${FNT}`;
+    const attrLines = wrapLines(ctx, 'Prepared by: Mohit S S (Reg. No: 311623243031)  |  Misrimal Navajee Munoth Jain Engineering College', CW);
+    for (const ln of attrLines) { ctx.fillText(ln, MGN, y + 20); y += 26; }
+    ctx.fillStyle = '#475569';
+    ctx.font = `400 20px ${FNT}`;
+    const metaLines = wrapLines(ctx, `Generated: ${new Date().toLocaleString()}   |   Filters: ${activeFilterSummary()}   |   Scenario: ${SCEN_NAME[S.scen]}`, CW);
+    for (const ln of metaLines) { ctx.fillText(ln, MGN, y + 20); y += 26; }
+    y += 8;
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(MGN, y, CW, 3);
+    y += 26;
+
+    // Executive Summary KPIs
+    ctx.font = `700 24px ${FNT}`;
+    ctx.fillText('1. Executive Summary', MGN, y + 22);
+    y += 38;
+    const kpiData = [
+      ['SESSIONS IN VIEW', int(n), `Out of ${int(ALL.n)} cleaned sessions`],
+      ['PURCHASES', int(k), 'Completed transactions'],
+      ['CONVERSION RATE', n ? pct(k / n) : '–', `Overall dataset: ${pct(ALL.rate)}`]
+    ];
+    const kw = (CW - 28) / 3;
+    kpiData.forEach(([lbl, val, sub], idx) => {
+      const kx = MGN + idx * (kw + 14);
+      ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 2;
+      ctx.strokeRect(kx, y, kw, 118);
+      ctx.fillStyle = '#475569'; ctx.font = `600 16px ${FNT}`; ctx.fillText(lbl, kx + 18, y + 30);
+      ctx.fillStyle = '#0f172a'; ctx.font = `700 36px ${FNT}`; ctx.fillText(val, kx + 18, y + 74);
+      ctx.fillStyle = '#64748b'; ctx.font = `400 17px ${FNT}`; ctx.fillText(sub, kx + 18, y + 102);
+    });
+    y += 140;
+
+    // Model summary box
+    const mText = `Model Accuracy (${SCEN_NAME[S.scen]}): Tested on ${int(run.test_sessions)} unseen hold-out sessions. ROC-AUC: ${hm.roc_auc.toFixed(3)}  |  Precision: ${pct(hm.precision, 0)} (how often a flagged shopper buys)  |  Recall: ${pct(hm.recall, 0)} (share of real buyers caught)  |  F1 Score: ${f1.toFixed(2)}.`;
+    ctx.font = `400 19px ${FNT}`;
+    const mLines = wrapLines(ctx, mText, CW - 36);
+    const mH = 28 + mLines.length * 26;
+    ctx.fillStyle = '#f8fafc'; ctx.fillRect(MGN, y, CW, mH);
+    ctx.strokeStyle = '#cbd5e1'; ctx.strokeRect(MGN, y, CW, mH);
+    ctx.fillStyle = '#1e293b';
+    mLines.forEach((ln, idx) => ctx.fillText(ln, MGN + 18, y + 32 + idx * 26));
+    y += mH + 24;
+
+    // Business Strategy & Actionable Recommendations
+    const sText = '1. Focus Budget on Top-Scoring Visitors (2.4x to 3.9x More Efficient): Only 15.6% of visits end in a purchase. Instead of discounting everyone, targeting just the top 20% highest-scoring sessions captures 48% of all buyers early in the visit (Without page value) and up to 78% once checkout signals appear (With page value).\n2. Trigger Offers After Real Engagement: Visits under 1 minute convert at just 2.4%, while visits over 15 minutes convert at 23.0% (and 41+ product pages convert at 24.1% vs 4.5% for 0-5 pages). Save live chat and promo nudges for shoppers who actively browse multiple product pages.\n3. Match Spend to Season & Visitor Mix: November is the peak month (25.5% conversion vs 10-11% in Mar/May/Jun). New visitors convert at a higher rate (24.9%) than returning visitors (14.1%), while returning visitors drive ~85% of traffic — keep checkout fast for new buyers and retarget returning browsers.\n4. Evaluator Note: Use the "Without page value" model when planning pre-checkout campaigns, because page value reflects checkout/transaction pages.';
+    ctx.font = `400 18.5px ${FNT}`;
+    const sLines = wrapLines(ctx, sText, CW - 50);
+    const sH = 28 + sLines.length * 25;
+    if (y + 42 + sH > PH - 56) { commitPage(); newPage(pages.length + 1); }
+    ctx.fillStyle = '#0f172a'; ctx.font = `700 24px ${FNT}`;
+    ctx.fillText('2. Business Strategy & Actionable Takeaways', MGN, y + 22);
+    y += 38;
+    ctx.fillStyle = '#f0fdf4'; ctx.fillRect(MGN, y, CW, sH);
+    ctx.fillStyle = '#15803d'; ctx.fillRect(MGN, y, 5, sH);
+    ctx.strokeStyle = '#bbf7d0'; ctx.strokeRect(MGN, y, CW, sH);
+    ctx.fillStyle = '#1e293b'; ctx.font = `400 18.5px ${FNT}`;
+    sLines.forEach((ln, idx) => ctx.fillText(ln, MGN + 20, y + 30 + idx * 25));
+    y += sH + 26;
+
+    // Data Source & Cleaning Summary Box
+    const dText = 'Source: UCI Machine Learning Repository Dataset #468 (Online Shoppers Purchasing Intention, Sakar et al., 2019) — 12,330 raw sessions across 10 months (January and April are absent).\nCleaning: 0 missing values found. Dropped 125 exact duplicate rows, leaving 12,205 unique sessions (1,908 purchases; 15.63% conversion). Standardized "June" to "Jun", cast booleans to 0/1, and enforced range checks in SQLite.\nNormalization & Modeling: Derived total pages, total seconds, seconds per page, and product page share. Skewed counts/durations use log1p + StandardScaler for Logistic Regression only; Gradient Boosting (chosen via 5-fold CV) uses raw numeric values with one-hot categoricals and out-of-fold scoring at cut-off ' + run.decision_threshold.toFixed(4) + '.';
+    ctx.font = `400 18.5px ${FNT}`;
+    const dLines = wrapLines(ctx, dText, CW - 36);
+    const dH = 26 + dLines.length * 25;
+    if (y + 42 + dH > PH - 56) { commitPage(); newPage(pages.length + 1); }
+    ctx.fillStyle = '#0f172a'; ctx.font = `700 24px ${FNT}`;
+    ctx.fillText('3. Data Source, Cleaning & Normalization Summary', MGN, y + 22);
+    y += 38;
+    ctx.fillStyle = '#f8fafc'; ctx.fillRect(MGN, y, CW, dH);
+    ctx.strokeStyle = '#cbd5e1'; ctx.strokeRect(MGN, y, CW, dH);
+    ctx.fillStyle = '#1e293b'; ctx.font = `400 18.5px ${FNT}`;
+    dLines.forEach((ln, idx) => ctx.fillText(ln, MGN + 18, y + 30 + idx * 25));
+    y += dH + 30;
+
+    // Visuals section
+    if (y + 50 > PH - 56) { commitPage(); newPage(pages.length + 1); }
+    ctx.fillStyle = '#0f172a'; ctx.font = `700 24px ${FNT}`;
+    ctx.fillText('4. Visuals & Plain-English Explanations', MGN, y + 22);
+    y += 40;
+
+    for (const v of rendered) {
+      ctx.font = `400 18px ${FNT}`;
+      const subLines = v.sub ? wrapLines(ctx, v.sub, CW - 36) : [];
+      const expLines = wrapLines(ctx, v.explain, CW - 54);
+      const maxChartW = CW - 36;
+      let drawW = maxChartW, drawH = 0;
+      if (v.img && v.img.width && v.img.height) {
+        const scale = Math.min(maxChartW / v.img.width, 460 / v.img.height);
+        drawW = v.img.width * scale;
+        drawH = v.img.height * scale;
+      }
+      const expH = 20 + expLines.length * 24;
+      const boxH = 54 + subLines.length * 24 + (drawH ? drawH + 18 : 0) + expH + 22;
+
+      if (y + boxH > PH - 56) {
+        commitPage();
+        newPage(pages.length + 1);
+      }
+
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(MGN, y, CW, boxH);
+      ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 2; ctx.strokeRect(MGN, y, CW, boxH);
+
+      let cy = y + 34;
+      ctx.fillStyle = '#0f172a'; ctx.font = `700 22px ${FNT}`;
+      ctx.fillText(v.title, MGN + 18, cy);
+      cy += 26;
+
+      if (subLines.length) {
+        ctx.fillStyle = '#475569'; ctx.font = `400 18px ${FNT}`;
+        for (const ln of subLines) { ctx.fillText(ln, MGN + 18, cy); cy += 24; }
+      }
+
+      if (v.img && drawH) {
+        cy += 6;
+        ctx.drawImage(v.img, MGN + 18, cy, drawW, drawH);
+        cy += drawH + 16;
+      }
+
+      // Plain-English explanation box
+      ctx.fillStyle = '#eff6ff';
+      ctx.fillRect(MGN + 18, cy, CW - 36, expH);
+      ctx.fillStyle = '#2563eb';
+      ctx.fillRect(MGN + 18, cy, 5, expH);
+      ctx.fillStyle = '#1e293b'; ctx.font = `400 18px ${FNT}`;
+      expLines.forEach((ln, idx) => ctx.fillText(ln, MGN + 34, cy + 25 + idx * 24));
+
+      y += boxH + 20;
+    }
+
+    commitPage();
+    const blob = imagesToPdfBlob(pages);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'purchase_intent_report.pdf';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'Export'; }
+  }
+}
+
+/* ---------- chrome: tabs, filters ---------- */
+const TABS = [['overview', 'Overview'], ['drivers', 'What drives purchases'], ['targeting', 'Targeting and model'], ['dictionary', 'Data dictionary']];
+function renderTabs() {
+  $('#tabs').innerHTML = TABS.map(([k, l]) => `<button class="tab" role="tab" id="tab-${k}" aria-selected="${S.page === k}" data-page="${k}">${l}</button>`).join('');
+}
+function renderFilters() {
+  const chip = (g, val, label, on) => `<button class="chip" data-f="${g}" data-val="${val}" aria-pressed="${on}">${label}</button>`;
+  const any = S.m.size + S.v.size + S.r.size > 0;
+  $('#filters').innerHTML =
+    `<div class="fg" role="group" aria-label="Month"><span class="fl">Month</span>${M.months.map(m => chip('m', m.n, m.abbr, S.m.has(m.n))).join('')}</div>` +
+    `<div class="fg" role="group" aria-label="Visitor type"><span class="fl">Visitor</span>${VIS.map((v, i) => chip('v', i, v, S.v.has(i))).join('')}</div>` +
+    `<div class="fg" role="group" aria-label="Region"><span class="fl">Region</span>${[1,2,3,4,5,6,7,8,9].map(r => chip('r', r, r, S.r.has(r))).join('')}</div>` +
+    `<div class="fmeta"><span id="fcount"></span><button class="link" id="fclear" ${any ? '' : 'disabled'}>Clear filters</button></div>`;
+}
+
+function render() {
+  renderTabs(); renderFilters();
+  CUR = filtered();
+  $('#fcount').textContent = `${int(CUR.length)} of ${int(ALL.n)} sessions`;
+  Object.keys(REG).forEach(k => delete REG[k]);
+  $('#page').innerHTML = PAGES[S.page](CUR);
+  Object.keys(REG).forEach(paint);
+  const thr = $('#thr'); if (thr) { updateThr(); }
+  if ($('#sessBody')) renderSessionsTable();
+  if ($('#ddBody')) renderDictTable();
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click', e => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.page) { location.hash = t.dataset.page; return; }
+  if (t.dataset.f) { const set = S[t.dataset.f], v = +t.dataset.val; set.has(v) ? set.delete(v) : set.add(v); sessPage = 1; render(); return; }
+  if (t.id === 'fclear') { S.m.clear(); S.v.clear(); S.r.clear(); sessPage = 1; render(); return; }
+  if (t.dataset.tv) { TV[t.dataset.tv] = t.dataset.i === '1'; paint(t.dataset.tv); return; }
+  if (t.dataset.scen) { S.scen = t.dataset.scen; render(); return; }
+  if (t.dataset.scope) {
+    sessScope = t.dataset.scope; sessPage = 1;
+    document.querySelectorAll('[data-scope]').forEach(b => b.setAttribute('aria-pressed', b.dataset.scope === sessScope));
+    renderSessionsTable(); return;
+  }
+  if (t.dataset.pg === 'sess') { sessPage = +t.dataset.p; renderSessionsTable(); return; }
+  if (t.dataset.pg === 'dict') { dictPage = +t.dataset.p; renderDictTable(); return; }
+  if (t.id === 'exportPdf') { exportPDF(); return; }
+  if (t.id === 'thrreset') { S.thr = Math.round(M.run.decision_threshold * 200) / 200; const i = $('#thr'); if (i) i.value = S.thr; updateThr(); }
+});
+document.addEventListener('change', e => {
+  if (e.target.id === 'sessSize') { sessSize = +e.target.value; sessPage = 1; renderSessionsTable(); }
+  if (e.target.id === 'ddSize') { dictSize = +e.target.value; dictPage = 1; renderDictTable(); }
+});
+document.addEventListener('input', e => {
+  if (e.target.id === 'thr') { S.thr = +e.target.value; updateThr(); }
+  if (e.target.id === 'ddSearch') { dictQuery = e.target.value; dictPage = 1; renderDictTable(); }
+});
+
+const tip = $('#tip');
+function showTip(text, x, y) {
+  const lines = text.split('\n');
+  tip.innerHTML = `<b>${esc(lines[0])}</b>` + lines.slice(1).map(l => esc(l)).join('<br>');
+  tip.hidden = false;
+  const r = tip.getBoundingClientRect(), vw = document.documentElement.clientWidth;
+  tip.style.left = Math.max(8, Math.min(vw - r.width - 8, x + 14)) + 'px';
+  tip.style.top = Math.max(8, y - r.height - 12 < 8 ? y + 18 : y - r.height - 12) + 'px';
+}
+document.addEventListener('mousemove', e => { const h = e.target.closest && e.target.closest('[data-tip]'); if (h) showTip(h.dataset.tip, e.clientX, e.clientY); else tip.hidden = true; });
+document.addEventListener('focusin', e => { const h = e.target.closest && e.target.closest('[data-tip]'); if (h) { const b = h.getBoundingClientRect(); showTip(h.dataset.tip, b.left + b.width / 2, b.top + 24); } });
+document.addEventListener('focusout', () => { tip.hidden = true; });
+document.addEventListener('mouseleave', () => { tip.hidden = true; });
+let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => Object.keys(REG).forEach(paint), 120); });
+function route() { const h = location.hash.replace('#', ''); S.page = PAGES[h] ? h : 'overview'; if (M) render(); }
+window.addEventListener('hashchange', route);
+
+/* ---------- start ---------- */
+load().then(() => {
+  const absent = [1, 4].filter(n => !M.months.some(m => m.n === n)).map(n => ['January', 'April'][n === 1 ? 0 : 1]);
+  $('#lede').textContent = `${int(ALL.n)} sessions on an online shop. ${absent.length ? absent.join(' and ') + ' are not in the data. ' : ''}The model estimates how likely each visit is to end in a purchase.`;
+  $('#foot').textContent = `Data: UCI Online Shoppers Purchasing Intention (12,330 sessions; ${int(12330 - ALL.n)} exact duplicates removed). Scores are out-of-fold gradient boosting probabilities. The data records whether a session ended in a purchase, not which product was bought, and it covers one year with uneven months.`;
+  S.thr = M.run.decision_threshold >= 0.05 ? Math.round(M.run.decision_threshold * 200) / 200 : 0.35;
+  route();
+}).catch(err => { $('#page').innerHTML = `<div class="load">The data could not be loaded. ${esc(err && err.message || err)}</div>`; });
+})();
+</script>

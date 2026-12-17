@@ -1,0 +1,4 @@
+variant,model,threshold,roc_auc,pr_auc,precision,recall,f1,accuracy,brier_score,true_negatives,false_positives,false_negatives,true_positives
+final_all_features,gradient_boosting,0.3549,0.9382,0.7574,0.6611,0.7304,0.694,0.8992,0.0679,1916,143,103,279
+final_without_page_value,gradient_boosting,0.2038,0.7869,0.3666,0.3285,0.6545,0.4374,0.7366,0.1138,1548,511,132,250
+baseline_logistic_regression,logistic_regression,0.2863,0.9248,0.6985,0.6287,0.7225,0.6724,0.8898,0.0741,1896,163,106,276

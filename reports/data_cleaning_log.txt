@@ -1,0 +1,8 @@
+Raw rows: 12,330   columns: 18
+Missing values: 0
+Exact duplicate rows dropped: 125
+Clean rows: 12,205
+Purchase rate: 15.63%
+Months present: [2, 3, 5, 6, 7, 8, 9, 10, 11, 12]   months with NO data: [1, 4]
+Visitor types: Returning_Visitor=10431, New_Visitor=1693, Other=81
+Loaded into SQLite: 12,205 rows, 0 foreign-key violations

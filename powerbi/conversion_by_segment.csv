@@ -1,0 +1,63 @@
+dimension,segment,sort_order,sessions,purchases,conversion_rate
+Closeness to special day,Closeness 0.0,0,10956,1831,0.1671
+Closeness to special day,Closeness 0.2,2,178,14,0.0787
+Closeness to special day,Closeness 0.4,4,243,13,0.0535
+Closeness to special day,Closeness 0.6,6,350,29,0.0829
+Closeness to special day,Closeness 0.8,8,324,11,0.034
+Closeness to special day,Closeness 1.0,10,154,10,0.0649
+Day type,Weekday,0,9346,1409,0.1508
+Day type,Weekend,1,2859,499,0.1745
+Month,Feb,2,181,3,0.0166
+Month,Mar,3,1860,192,0.1032
+Month,May,5,3329,365,0.1096
+Month,Jun,6,285,29,0.1018
+Month,Jul,7,432,66,0.1528
+Month,Aug,8,433,76,0.1755
+Month,Sep,9,448,86,0.192
+Month,Oct,10,549,115,0.2095
+Month,Nov,11,2982,760,0.2549
+Month,Dec,12,1706,216,0.1266
+Page value,1. Zero,0,9475,370,0.0391
+Page value,2. Low (<10),0,928,356,0.3836
+Page value,3. Medium (10-30),0,983,545,0.5544
+Page value,4. High (30+),0,819,637,0.7778
+Product pages viewed,1. 0-5 pages,0,2244,102,0.0455
+Product pages viewed,2. 6-15 pages,0,3235,389,0.1202
+Product pages viewed,3. 16-40 pages,0,3889,733,0.1885
+Product pages viewed,4. 41+ pages,0,2837,684,0.2411
+Region,Region 1,1,4714,771,0.1636
+Region,Region 2,2,1128,188,0.1667
+Region,Region 3,3,2379,349,0.1467
+Region,Region 4,4,1171,175,0.1494
+Region,Region 5,5,318,52,0.1635
+Region,Region 6,6,801,112,0.1398
+Region,Region 7,7,758,119,0.157
+Region,Region 8,8,431,56,0.1299
+Region,Region 9,9,505,86,0.1703
+Session length,1. Under 1 min,0,1286,31,0.0241
+Session length,2. 1-5 min,0,2340,158,0.0675
+Session length,3. 5-15 min,0,3402,531,0.1561
+Session length,4. 15+ min,0,5177,1188,0.2295
+Traffic type,Type 1,1,2388,262,0.1097
+Traffic type,Type 2,2,3911,847,0.2166
+Traffic type,Type 3,3,2013,180,0.0894
+Traffic type,Type 4,4,1066,165,0.1548
+Traffic type,Type 5,5,260,56,0.2154
+Traffic type,Type 6,6,443,53,0.1196
+Traffic type,Type 7,7,40,12,0.3
+Traffic type,Type 8,8,343,95,0.277
+Traffic type,Type 9,9,41,4,0.0976
+Traffic type,Type 10,10,450,90,0.2
+Traffic type,Type 11,11,247,47,0.1903
+Traffic type,Type 12,12,1,0,0.0
+Traffic type,Type 13,13,728,43,0.0591
+Traffic type,Type 14,14,13,2,0.1538
+Traffic type,Type 15,15,37,0,0.0
+Traffic type,Type 16,16,3,1,0.3333
+Traffic type,Type 17,17,1,0,0.0
+Traffic type,Type 18,18,10,0,0.0
+Traffic type,Type 19,19,17,1,0.0588
+Traffic type,Type 20,20,193,50,0.2591
+Visitor type,New_Visitor,0,1693,422,0.2493
+Visitor type,Other,0,81,16,0.1975
+Visitor type,Returning_Visitor,0,10431,1470,0.1409

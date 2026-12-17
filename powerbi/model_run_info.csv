@@ -1,0 +1,2 @@
+run_utc,final_model,decision_threshold,base_conversion_rate,sessions,train_sessions,test_sessions,cv_folds,random_state
+2026-12-16 10:13,gradient_boosting,0.3549,0.1563,12205,9764,2441,5,42

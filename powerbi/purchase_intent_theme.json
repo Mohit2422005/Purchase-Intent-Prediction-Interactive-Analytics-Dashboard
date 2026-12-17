@@ -1,0 +1,19 @@
+{
+  "name": "Purchase Intent",
+  "dataColors": ["#2563EB", "#9CA3AF", "#F59E0B", "#10B981", "#EF4444", "#6B7280", "#7C3AED", "#0EA5E9"],
+  "background": "#FFFFFF",
+  "foreground": "#111827",
+  "tableAccent": "#2563EB",
+  "good": "#10B981",
+  "neutral": "#F59E0B",
+  "bad": "#EF4444",
+  "minimum": "#EFF6FF",
+  "center": "#93C5FD",
+  "maximum": "#1D4ED8",
+  "textClasses": {
+    "callout": { "fontSize": 28, "fontFace": "Segoe UI Semibold", "color": "#111827" },
+    "title":   { "fontSize": 14, "fontFace": "Segoe UI Semibold", "color": "#111827" },
+    "header":  { "fontSize": 12, "fontFace": "Segoe UI Semibold", "color": "#374151" },
+    "label":   { "fontSize": 10, "fontFace": "Segoe UI", "color": "#4B5563" }
+  }
+}
